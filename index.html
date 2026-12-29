@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:11434 http://localhost:11434; object-src 'none'; base-uri 'none'">
 <title>KyomuNote ― デジタル教務手帳</title>
-<meta name="description" content="教員向けデジタル教務手帳 KyomuNote（第3期）。週案・授業記録・名簿・出欠・成績・生徒カルテ・所見づくりを端末の中だけで安全に。">
+<meta name="description" content="教員向けデジタル教務手帳 KyomuNote（第4期）。週案・授業記録・名簿・出欠・成績・生徒カルテ・所見づくりを端末の中だけで安全に。">
 <meta property="og:title" content="KyomuNote ― デジタル教務手帳">
 <meta property="og:description" content="週案・授業記録・行事を、端末の中だけで安全に扱う教員向け教務手帳。">
 <meta property="og:type" content="website">
@@ -1624,6 +1625,7 @@ window.__KYOMU__ = { db: KyomuDB, logic: LOGIC, state };
 function loadSettings(){
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); } catch(e){ return {}; }
 }
+function isLoopbackHost(u){ try { const h = new URL(u).hostname; return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]"; } catch(e){ return false; } }
 function saveSettings(patch){
   const s = Object.assign(loadSettings(), patch || {});
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -3093,7 +3095,7 @@ async function renderWeek(root){
       const name = cell.course ? esc(cell.course.name) : (cell.label ? esc(cell.label) : "");
       const sub = cell.course ? esc(cell.course.classLabel) : (cell.baseSlot ? esc(categoryLabelForKind(cell.baseSlot.kind)) : "");
       h += `<td class="${cls}" data-date="${cell.date}" data-period="${cell.period}">
-        ${name?`<div class="cname">${name}</div><div>${esc(sub)}</div>`:`<div class="muted">―</div>`}
+        ${name?`<div class="cname">${name}</div><div>${sub}</div>`:`<div class="muted">―</div>`}
         ${cell.unit?`<div class="unit">単元：${esc(cell.unit)}</div>`:""}
         ${cell.shortMemo?`<div class="memo">✎ ${esc(mask(cell.shortMemo))}</div>`:""}
         ${cell.hasRecord?`<span class="badge">記録あり</span>`:""}
@@ -4170,7 +4172,7 @@ async function renderSettings(root){
       <p>KyomuNote（デジタル教務手帳）第4期 バージョン <strong>${APP_VERSION}</strong><br>
       <span class="muted">データはこの端末の IndexedDB（KyomuNoteDB）にのみ保存され、外部へ送信されません。AI支援を使う場合も、送信先は自分の PC の Ollama だけです。</span></p>
       ${location.protocol === "app:" ? `<p class="muted">これはデスクトップ版です。ブラウザ版とのデータの受け渡しは、暗号化バックアップ（.kyomuenc）の書き出し・読み込みで行います。</p>` : `<p class="muted">Windows／Mac／Linux対応のデスクトップ版もあります。インストール後はオフラインで使えます。ダウンロードは <a href="https://github.com/jkj7vv2nd7-lang/kyomu-note/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> から。データの受け渡しは暗号化バックアップ（.kyomuenc）の書き出し・読み込みで行います。</p>`}
-      <button class="btn gold" id="updateBtn">最新の版に更新する</button></div>`;
+      <button class="btn gold" id="updateBtn">${location.protocol === "app:" ? "最新版のダウンロードページを開く" : "最新の版に更新する"}</button></div>`;
   document.getElementById("sHome").onclick=()=>{ state.view="home"; render(); };
   root.querySelectorAll("[data-year]").forEach(b=>b.onclick=async ()=>{
     state.currentYearId = Number(b.dataset.year); saveSettings({ currentYearId: state.currentYearId });
@@ -4352,12 +4354,15 @@ async function renderSettings(root){
   });
   document.getElementById("aiEnabled").onchange = (e)=>{ saveSettings({ aiEnabled: e.target.checked }); toast("AI支援を " + (e.target.checked?"有効":"無効") + " にしました"); };
   document.getElementById("aiSave").onclick = ()=>{
-    saveSettings({ aiHost: document.getElementById("aiHost").value.trim() || "http://127.0.0.1:11434", aiModel: document.getElementById("aiModel").value.trim() });
+    const aiHostVal = document.getElementById("aiHost").value.trim() || "http://127.0.0.1:11434";
+    if (!isLoopbackHost(aiHostVal)){ toast("接続先はこのPCの中（127.0.0.1／localhost）だけにできます。生徒の記録を外部へ送らないためです"); return; }
+    saveSettings({ aiHost: aiHostVal, aiModel: document.getElementById("aiModel").value.trim() });
     toast("AI設定を保存しました");
   };
   document.getElementById("aiTest").onclick = async ()=>{
     const msg = document.getElementById("aiTestMsg");
     const host = (document.getElementById("aiHost").value.trim() || "http://127.0.0.1:11434").replace(/\/+$/,"");
+    if (!isLoopbackHost(host)){ msg.textContent = "接続先はこのPCの中（127.0.0.1／localhost）だけにできます。"; return; }
     msg.textContent = "接続中…";
     try {
       const res = await fetch(host + "/api/tags");
@@ -4366,7 +4371,7 @@ async function renderSettings(root){
       const names = (data.models||[]).map(m=>m.name).join("、");
       msg.textContent = "接続できました。利用可能なモデル：" + (names || "（なし）");
     } catch(e){
-      msg.textContent = "接続できませんでした。PC で Ollama が起動しているか、OLLAMA_ORIGINS=* の設定を確認してください。（" + (e.message||e) + "）";
+      msg.textContent = "接続できませんでした。PC で Ollama が起動しているか確認してください。" + (location.protocol === "app:" ? "" : "ブラウザ版では環境変数 OLLAMA_ORIGINS=* の設定も必要です。") + "（" + (e.message||e) + "）";
     }
   };
   const ssi = document.getElementById("setSampleInsert");
@@ -6508,6 +6513,7 @@ function maskStudentText(text, st){
 async function aiGenerate(promptText){
   const s = settings();
   const host = (s.aiHost||"http://127.0.0.1:11434").replace(/\/+$/,"");
+  if (!isLoopbackHost(host)) throw new Error("接続先がこのPCの中ではありません。設定を確認してください");
   const model = s.aiModel||"";
   if (!model) throw new Error("モデル名が未設定です。設定画面でモデル名を入力してください。");
   const res = await fetch(host + "/api/generate", {
@@ -6565,7 +6571,7 @@ function renderAiPanel(st, tpl, collectSections){
           toast("候補を下書きに入れました。「下書きを保存」で確定してください");
         };
       } catch (e){
-        rbox.innerHTML = `<p style="color:var(--danger)">AI の生成に失敗しました：${esc(e.message||String(e))}<br>PC で Ollama が起動しているか、設定の接続先・モデル名と、環境変数 OLLAMA_ORIGINS=* の設定を確認してください。</p>`;
+        rbox.innerHTML = `<p style="color:var(--danger)">AI の生成に失敗しました：${esc(e.message||String(e))}<br>PC で Ollama が起動しているか、設定の接続先・モデル名を確認してください。${location.protocol === "app:" ? "" : "ブラウザ版では環境変数 OLLAMA_ORIGINS=* の設定も必要です。"}</p>`;
       }
     };
   };

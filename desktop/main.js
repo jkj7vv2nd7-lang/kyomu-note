@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, protocol, net, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, protocol, net, shell, dialog, session } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -19,12 +19,13 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) shell.openExternal(url);
+    if (url.startsWith('https://github.com/jkj7vv2nd7-lang/kyomu-note/')) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('app://kyomunote/')) e.preventDefault();
   });
+  win.on('closed', () => { win = null; });
   win.loadURL(HOME);
 }
 
@@ -52,15 +53,22 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!win) return;
+    if (!win || win.isDestroyed()) { createWindow(); return; }
     if (win.isMinimized()) win.restore();
     win.focus();
   });
   app.whenReady().then(() => {
     protocol.handle('app', (req) => {
-      const name = new URL(req.url).pathname.slice(1);
+      const u = new URL(req.url);
+      if (u.hostname !== 'kyomunote') return new Response('Not found', { status: 404 });
+      const name = u.pathname.slice(1);
       if (!FILES.has(name)) return new Response('Not found', { status: 404 });
       return net.fetch(pathToFileURL(path.join(__dirname, '..', name)).toString());
+    });
+    session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'clipboard-sanitized-write'));
+    session.defaultSession.on('will-download', (e, item) => {
+      const savePath = dialog.showSaveDialogSync(win, { defaultPath: item.getFilename() });
+      if (savePath) item.setSavePath(savePath); else item.cancel();
     });
     buildMenu();
     createWindow();
