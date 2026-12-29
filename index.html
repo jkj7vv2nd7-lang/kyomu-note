@@ -4106,7 +4106,7 @@ async function renderSettings(root){
       <div class="rowflex" style="margin-top:8px"><button class="btn small" id="aiSave">AI設定を保存</button>
       <button class="btn small ghost" id="aiTest">接続テスト</button></div>
       <div class="savednote" id="aiTestMsg"></div>
-      <div class="warnbox" style="margin-top:10px"><strong>PC 側の設定：</strong>ブラウザ上のアプリから Ollama に接続するには、PC で環境変数 <strong>OLLAMA_ORIGINS=*</strong> を設定して Ollama を起動し直す必要があります（このアプリが github.io から配信されるため、PC でも必要です）。</div>
+      ${location.protocol === "app:" ? `<p class="muted">デスクトップ版は、この PC で Ollama を起動していれば、通常は追加の設定なしで接続できます。</p>` : `<div class="warnbox" style="margin-top:10px"><strong>PC 側の設定：</strong>ブラウザ上のアプリから Ollama に接続するには、PC で環境変数 <strong>OLLAMA_ORIGINS=*</strong> を設定して Ollama を起動し直す必要があります（このアプリが github.io から配信されるため、PC でも必要です）。</div>`}
     </div>
     <div class="card"><h3 class="sect" style="margin-top:0">ヘルプ</h3>
       <p class="muted">各画面のヘッダーの「？ ヘルプ」ボタンから、その画面の使い方を開けます。全画面分をまとめて探すときはこちら。</p>
@@ -4169,6 +4169,7 @@ async function renderSettings(root){
     <div class="card"><h3 class="sect" style="margin-top:0">このアプリについて</h3>
       <p>KyomuNote（デジタル教務手帳）第4期 バージョン <strong>${APP_VERSION}</strong><br>
       <span class="muted">データはこの端末の IndexedDB（KyomuNoteDB）にのみ保存され、外部へ送信されません。AI支援を使う場合も、送信先は自分の PC の Ollama だけです。</span></p>
+      ${location.protocol === "app:" ? `<p class="muted">これはデスクトップ版です。ブラウザ版とのデータの受け渡しは、暗号化バックアップ（.kyomuenc）の書き出し・読み込みで行います。</p>` : `<p class="muted">Windows／Mac／Linux対応のデスクトップ版もあります。インストール後はオフラインで使えます。ダウンロードは <a href="https://github.com/jkj7vv2nd7-lang/kyomu-note/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> から。データの受け渡しは暗号化バックアップ（.kyomuenc）の書き出し・読み込みで行います。</p>`}
       <button class="btn gold" id="updateBtn">最新の版に更新する</button></div>`;
   document.getElementById("sHome").onclick=()=>{ state.view="home"; render(); };
   root.querySelectorAll("[data-year]").forEach(b=>b.onclick=async ()=>{
@@ -4391,6 +4392,7 @@ async function renderSettings(root){
     });
   document.getElementById("sGoHelp").onclick = ()=>{ state.view = "helpindex"; render(); };
   document.getElementById("updateBtn").onclick = ()=>{
+    if (location.protocol === "app:"){ window.open("https://github.com/jkj7vv2nd7-lang/kyomu-note/releases/latest"); return; }
     const url = new URL(location.href); url.searchParams.set("v", Date.now());
     location.replace(url.toString());
   };
