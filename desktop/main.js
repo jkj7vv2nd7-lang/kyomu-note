@@ -2,6 +2,10 @@ const { app, BrowserWindow, Menu, protocol, net, shell, dialog, session } = requ
 const path = require('path');
 const { pathToFileURL } = require('url');
 
+/* LinuxのChromium系は、このスイッチが無いと speech-dispatcher を使わず、
+   speechSynthesis の声が空になって読み上げが無音になる。 */
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
+
 // app:// を安全なオリジンにする（暗号化と保存が使え、保存先も固定される）
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },

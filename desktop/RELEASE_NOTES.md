@@ -2,10 +2,10 @@ KyomuNote のデスクトップ版です（Windows／Linux は x64、Mac は App
 
 | OS | ダウンロードするファイル |
 |---|---|
-| Windows | `KyomuNote-4.0.0-windows-setup.exe`（インストール版）または `KyomuNote-4.0.0-windows-portable.exe`（インストール不要） |
-| Mac（Apple シリコン） | `KyomuNote-4.0.0-mac-arm64.dmg` |
-| Mac（Intel） | `KyomuNote-4.0.0-mac-x64.dmg` |
-| Linux | `KyomuNote-4.0.0-linux-x86_64.AppImage` または `KyomuNote-4.0.0-linux-amd64.deb` |
+| Windows | `KyomuNote-4.0.1-windows-setup.exe`（インストール版）または `KyomuNote-4.0.1-windows-portable.exe`（インストール不要） |
+| Mac（Apple シリコン） | `KyomuNote-4.0.1-mac-arm64.dmg` |
+| Mac（Intel） | `KyomuNote-4.0.1-mac-x64.dmg` |
+| Linux | `KyomuNote-4.0.1-linux-x86_64.AppImage` または `KyomuNote-4.0.1-linux-amd64.deb` |
 
 ### 初回起動時の警告
 コード署名をしていないため、警告が出ます。

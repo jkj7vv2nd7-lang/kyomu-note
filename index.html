@@ -134,7 +134,7 @@ input.t.smallnum{max-width:110px;display:inline-block}
 
 <header id="appHeader" class="hidden">
   <div class="hrow">
-    <div class="appname">KyomuNote<small>デジタル教務手帳 v4.0.0</small></div>
+    <div class="appname">KyomuNote<small>デジタル教務手帳 v4.0.1</small></div>
     <div class="hspacer"></div>
     <span id="headerYear" class="muted" style="color:#cdbf9d"></span>
     <button class="hbtn" id="helpBtn" title="この画面のヘルプ">？ ヘルプ</button>
@@ -161,7 +161,7 @@ input.t.smallnum{max-width:110px;display:inline-block}
   <div class="lockbox">
     <div class="logotitle">
       <div class="big">KyomuNote</div>
-      <div class="sub">デジタル教務手帳 ― 第4期 v4.0.0</div>
+      <div class="sub">デジタル教務手帳 ― 第4期 v4.0.1</div>
       <p class="muted" id="lockGuide">PINを入力してロックを解除してください。<br>データはこの端末の中だけに保存されます。</p>
     </div>
     <div id="passphraseRow" class="hidden" style="margin:10px 0">
@@ -1598,7 +1598,7 @@ function openHelp(viewId){
 }
 
 // ===== 状態 =====
-const APP_VERSION = "4.0.0";
+const APP_VERSION = "4.0.1";
 const SETTINGS_KEY = "kyomunote.settings.v1";
 const KEYCHECK_PLAIN = "KyomuNote-KeyCheck-v1";
 const state = {
@@ -4337,7 +4337,7 @@ async function renderSettings(root){
   };
   document.getElementById("scoreReadback").onchange = (e)=>{ saveSettings({ scoreReadback: e.target.checked }); toast("点数の読み上げ確認を " + (e.target.checked?"オン":"オフ") + " にしました"); };
   document.getElementById("speechRate").onchange = (e)=>{ saveSettings({ speechRate: Number(e.target.value) }); toast("読み上げの速さを設定しました"); };
-  document.getElementById("speechTest").onclick = ()=>{ stopSpeech(); speakText("5番、85点。読み上げのテストです。"); };
+  document.getElementById("speechTest").onclick = ()=>{ speakText("5番、85点。読み上げのテストです。"); };
   document.getElementById("speechStop2").onclick = ()=>{ stopSpeech(); };
   document.getElementById("l3IdleSel").onchange = (e)=>{ saveSettings({ l3IdleMin: Number(e.target.value) }); toast(`Level 3 セッションの保持を ${e.target.value} 分に設定しました`); };
   document.getElementById("phAdd").onclick = ()=>{
@@ -5601,18 +5601,62 @@ async function buildGradeMaterials(course, term){
 }
 // ===== 音声読み上げ（speechSynthesis・音声合成のみ。音声認識は使わない）=====
 function speechAvailable(){ try { return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined"; } catch(e){ return false; } }
+let speechToken = 0, speechUtterance = null;
 function speakText(text){
   if (!text || !speechAvailable()) return false;
-  try {
-    const u = new SpeechSynthesisUtterance(String(text));
-    u.lang = "ja-JP";
-    const r = Number(settings().speechRate);
-    u.rate = (r && r >= 0.5 && r <= 2) ? r : 1;
-    window.speechSynthesis.speak(u);
-    return true;
-  } catch(e){ return false; }
+  const synth = window.speechSynthesis;
+  /* 長文を1つの発話にすると途中で止まる環境があるため文単位に分ける */
+  const chunks = [];
+  let cur = "";
+  for (const part of String(text).split(/(?<=[。．.!?！？\n])/)) {
+    if ((cur + part).length > 180 && cur) { chunks.push(cur); cur = ""; }
+    cur += part;
+    while (cur.length > 180) { chunks.push(cur.slice(0, 180)); cur = cur.slice(180); }
+  }
+  if (cur.trim()) chunks.push(cur);
+  if (!chunks.length) return false;
+  const my = ++speechToken;
+  let i = 0;
+  const next = () => {
+    if (my !== speechToken) return;
+    if (i >= chunks.length) { speechUtterance = null; return; }
+    try {
+      const u = new SpeechSynthesisUtterance(chunks[i++]);
+      speechUtterance = u; /* GCで発話が消えないよう参照を保持 */
+      u.lang = "ja-JP";
+      const r = Number(settings().speechRate);
+      u.rate = (r && r >= 0.5 && r <= 2) ? r : 1;
+      u.pitch = 1; u.volume = 1;
+      /* 日本語の声を明示選択（iPhone/iPadでは無音防止のため付けない） */
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (!isIOS) {
+        try {
+          const vs = synth.getVoices ? synth.getVoices() : [];
+          const v = vs.find(x => x.lang && x.lang.toLowerCase() === "ja-jp") || vs.find(x => x.lang && x.lang.toLowerCase().startsWith("ja"));
+          if (v) u.voice = v;
+        } catch(e){}
+      }
+      u.onend = next;
+      u.onerror = (e) => {
+        if (my !== speechToken) return;
+        speechUtterance = null;
+        if (e && (e.error === "canceled" || e.error === "interrupted")) return;
+        toast("読み上げができませんでした（端末に日本語の声がない可能性があります）");
+      };
+      try { if (synth.paused) synth.resume(); } catch(e){}
+      synth.speak(u);
+    } catch(e){ if (my === speechToken) toast("読み上げができませんでした"); }
+  };
+  /* idle時はcancelしない。割り込み（次の点数の読み返し等）時のみcancelして250ms待つ */
+  if (synth.speaking || synth.pending) {
+    try { synth.cancel(); } catch(e){}
+    setTimeout(next, 250);
+  } else next();
+  return true;
 }
 function stopSpeech(){
+  speechToken++;
+  speechUtterance = null;
   try { if (speechAvailable()) window.speechSynthesis.cancel(); } catch(e){}
 }
 function scoreReadbackText(number, score){
@@ -5674,7 +5718,7 @@ async function renderGrades(root){
     <div class="card" style="background:var(--surface2,#f4f1e8);margin:8px 0">
       <div class="rowflex">
         <button class="btn ${settings().scoreReadback!==false?"gold":"danger"}" id="gsReadToggle" style="font-size:18px;padding:12px 18px">🔊 点数の読み上げ確認：${settings().scoreReadback!==false?"オン":"オフ"}</button>
-        <button class="btn" id="gsSpeechStop" style="font-size:18px;padding:12px 18px">⏹ 読み上げを止める</button>
+        <button class="btn danger" id="gsSpeechStop" style="font-size:18px;padding:12px 18px">⏹ 読み上げを止める</button>
       </div>
       <p class="muted" style="margin:6px 0 0">点数を確定するたびに「出席番号＋点数」を読み返します（例：「5番、85点」）。行ずれと数字の誤入りの両方を防ぐための仕組みです。音の出せない場面ではオフにしてください。読み上げるのは番号と点数だけで、氏名は読み上げません。</p>
     </div>
@@ -6490,7 +6534,6 @@ async function renderComments(root){
       if (v) parts.push(v);
     });
     if (!parts.length){ toast("読み上げる本文がありません"); return; }
-    stopSpeech();
     speakText(parts.join("。\n"));
   };
   document.getElementById("cmSpeakStop").onclick = ()=>{ stopSpeech(); toast("読み上げを止めました"); };

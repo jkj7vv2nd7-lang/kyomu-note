@@ -1,7 +1,7 @@
 {
   "name": "kyomunote",
   "productName": "KyomuNote",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "教員向けデジタル教務手帳",
   "author": "jkj7vv2nd7-lang",
   "homepage": "https://github.com/jkj7vv2nd7-lang/kyomu-note",
@@ -17,21 +17,56 @@
   "build": {
     "appId": "io.github.jkj7vv2nd7lang.kyomunote",
     "productName": "KyomuNote",
-    "files": ["desktop/**", "index.html", "icon-180.png", "og-image.png", "package.json"],
+    "files": [
+      "desktop/**",
+      "index.html",
+      "icon-180.png",
+      "og-image.png",
+      "package.json"
+    ],
     "artifactName": "KyomuNote-${version}-${os}-${arch}.${ext}",
-    "win": { "target": ["nsis", "portable"] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "KyomuNote-${version}-windows-setup.${ext}" },
-    "portable": { "artifactName": "KyomuNote-${version}-windows-portable.${ext}" },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "KyomuNote-${version}-windows-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "KyomuNote-${version}-windows-portable.${ext}"
+    },
     "mac": {
       "category": "public.app-category.education",
       "identity": "-",
       "hardenedRuntime": false,
-      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }]
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ]
     },
     "linux": {
       "category": "Education",
       "maintainer": "jkj7vv2nd7-lang <jkj7vv2nd7-lang@users.noreply.github.com>",
-      "target": ["AppImage", "deb"]
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    },
+    "deb": {
+      "recommends": [
+        "libappindicator3-1",
+        "speech-dispatcher",
+        "espeak-ng"
+      ]
     }
   }
 }
